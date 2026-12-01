@@ -70,5 +70,9 @@ update public.fmt_locations set x_pos = 230, y_pos = 410 where name = '거실 �
 개인용 취미 앱이라 단순하게 운영한다.
 
 - 로그인 없음. anon key로 `fmt_items` 전체 CRUD를 허용한다(RLS는 켜 두고 anon 정책으로 허용).
-- 앱 진입 시 4자리 비밀번호 화면이 있지만 클라이언트에서만 확인하는 가림막일 뿐 보안 장치는 아니다.
+- 앱 진입 시 다이얼패드 비밀번호 화면이 있지만 클라이언트에서만 확인하는 가림막일 뿐 보안 장치는 아니다. 비밀번호는 코드에 해시로만 둔다. 바꾸려면 아래 명령의 출력을 `deploy/src/lib/gate.ts`의 `GATE_DIGEST`에 넣고 배포한다(0~9, `*`, `#`만, 12자 이하).
+
+  ```bash
+  node -e "console.log(require('crypto').createHash('sha256').update('fmt-gate:'+process.argv[1]).digest('hex'))" 새번호
+  ```
 - `service_role` key는 코드, 저장소, Vercel 환경변수 어디에도 넣지 않는다.

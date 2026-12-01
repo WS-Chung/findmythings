@@ -54,7 +54,7 @@ findmythings/                 ← git 루트
 | `ConfirmDialog`, `ImagePreview` | `Dialog` 위에 만든 삭제 확인 / 사진 보기 |
 | `PhotoButton` | 📷 버튼 (아래 "디자인"의 유일한 이모지 예외) |
 | `Icon` | 16px 선 아이콘 모음. 아이콘은 여기에 추가한다 |
-| `PasswordGate` | 진입 비밀번호 화면 |
+| `PasswordGate` | 진입 화면: 원형 버튼 다이얼패드 (아래 "진입 화면") |
 
 ## 명령어 (`deploy/`에서 실행)
 
@@ -77,6 +77,14 @@ npm run build       # tsc -b && vite build → dist/
 - 마커 클릭(해당 수납장 물품 필터)과 검색은 모두 **메모리에서 필터링**한다. 네트워크 호출 없음.
 - 등록·수정·삭제가 성공하면 `useAllItems().refetch()`로 전체를 다시 가져온다.
 - Supabase를 직접 호출하는 곳은 hooks(`useLocations`, `useAllItems`, `useMarkerEditor`), `RegisterForm`(insert/update/업로드), `ItemPopup`(delete)뿐이다. 다른 컴포넌트는 props로만 데이터를 받는다.
+
+### 진입 화면 (`PasswordGate` + `lib/gate.ts`)
+- 원형 버튼 12개를 `123 / 456 / 789 / *0#`로 놓는다. 입력칸·확인 버튼·입력 개수 표시·실패 문구가 **없다**. 자릿수를 짐작할 단서를 주지 않으려는 의도이므로 되살리지 않는다.
+- **마지막에 누른 키들이 비밀번호와 같으면 통과**한다. 틀려도 계속 입력을 받는다. 재시도 제한은 없다.
+- 누르면 네이비 면 + 흰 글자로 바로 바뀌고 180ms(`KEY_LIT_MS`) 뒤 천천히 돌아온다. `:active`만으로는 휴대폰에서 놓치기 쉬워 `dialpad__key--lit`을 함께 쓴다. PC에서는 키보드 숫자, `*`, `#`로도 누른다.
+- 비밀번호는 `GATE_DIGEST`(salt + SHA-256)로만 둔다. 최근 입력(최대 12자)의 모든 끝부분을 해시해 비교하므로 자릿수도 코드에 없다. **비밀번호 평문을 코드·테스트·문서·커밋 메시지에 적지 않는다**(테스트는 가짜 번호를 쓴다). 바꾸는 명령은 `lib/gate.ts` 주석과 `README.md`에 있다.
+- Web Crypto(`crypto.subtle`)는 **HTTPS와 localhost에서만** 있다. LAN IP(`http://192.168.x.x`)로 휴대폰에서 개발 서버를 열면 통과할 수 없고, 화면이 그 이유를 문장으로 알린다.
+- 통과하면 `sessionStorage`의 `fmt-auth`에 표식을 남겨 같은 탭에서는 다시 묻지 않는다.
 
 ### 화면 배치 (`App.css`)
 - 제목 줄(`h1` + 지금 화면이 알려 주는 사실 한 줄) 아래에 작업 영역 `.work`(CSS grid 영역: search / map / sheet).
@@ -192,6 +200,7 @@ npm run build       # tsc -b && vite build → dist/
 - **📷 이모지**: 사진이 등록된 물건의 "사진 보기" 버튼에만 쓴다. 사용자 지시다. 다른 곳에는 이모지를 쓰지 않는다(`PhotoButton`).
 - **사이드바 없음, 가운데 열 1200px 제한 없음**: 화면이 하나뿐이고 평면도와 표를 나란히 두는 작업대라 시트 전체 폭을 쓴다.
 - **강조 효과**: hallmark는 반복 애니메이션을 금지하므로 무한 펄스를 쓰지 않는다. 고정 링과 이름표 + 3번만 퍼지는 링이다.
+- **진입 다이얼패드**: 버튼 모서리 6px 대신 **원형**(72px), 글자 22px이다. 누른 버튼은 네이비 면으로 채운다(선택 표시로 본다). 사용자 지시다.
 - **`marker.png`**: 광택 있는 이미지 자산이다. 지도 내용이라 그대로 둔다.
 - **`background.png`**: 흑백 95% + 네이비(`#06438C`) 5%로 색조를 바꾼 평면도다(2026-11-25). 마커의 파란색이 도면 위에서 눈에 띄게 하려는 것이고, 채널 차이가 최대 7/255라 거의 회색으로 보인다. 원본 컬러 이미지는 git 이력(`01e41a7` 이전)에 있다.
 - 굵기는 400·500·600·700을 모두 쓴다(700은 로고·표 머리글·시트 탭).
@@ -202,7 +211,7 @@ npm run build       # tsc -b && vite build → dist/
 - 주석·UI 문구는 한국어. 컴포넌트 상단 JSDoc에 동작과 이유를 적는 스타일을 유지한다.
 - named export (`export function Foo`), props 타입은 `FooProps`로 export.
 - CSS: 공용 모양(`btn`, `inp`, `field`, `tag`, `err`, `skel`, `ibtn`)은 `styles/ui.css`의 짧은 클래스, 컴포넌트 전용은 BEM(`marker__label`, `marker--highlight`)으로 컴포넌트 `.css`에 둔다.
-- 순수 로직은 `lib/`에 두고 `lib/__tests__/`에 테스트를 붙인다. 동작이 까다로운 공용 컴포넌트(`SheetGrid`, `Dialog`)는 `components/__tests__/`에 테스트가 있다.
+- 순수 로직은 `lib/`에 두고 `lib/__tests__/`에 테스트를 붙인다. 동작이 까다로운 컴포넌트(`SheetGrid`, `Dialog`, `PasswordGate`)는 `components/__tests__/`에 테스트가 있다.
 - Supabase 호출을 컴포넌트에 새로 흩뿌리지 않는다. hooks에 둔다.
 - 줄바꿈은 `.gitattributes`(`* text=auto`)가 처리한다.
 
@@ -214,10 +223,10 @@ npm run build       # tsc -b && vite build → dist/
 2. **부모 이동 시 자식이 남음**: 자식이 있는 상위 물품을 다른 수납장으로 옮기면 자식은 원래 수납장에 남는다(부모와 수납장이 어긋남). 원래 수납장 팝업에서는 상위 없는 하위 행으로 보인다.
 3. **Storage에 안 쓰는 사진이 쌓임**: 물품 삭제나 사진 교체 때 기존 이미지 파일을 지우지 않는다(`storage.remove` 호출 없음).
 4. **해시태그 `#` 처리**: 태그를 입력할 때 `#`를 붙이면 `##겨울`로 표시되고, 검색창에 `#겨울`을 치면 `겨울` 태그가 걸리지 않는다. (검색창 안내문은 "해시태그"로만 적어 두었다)
-5. **PasswordGate는 보안 장치가 아니다**: 4자리 비밀번호가 `PasswordGate.tsx`에 하드코딩돼 있고 빌드 번들에도 평문으로 들어간다. anon key도 번들에 있으므로 누구나 Supabase에 직접 읽기·쓰기·삭제가 가능하다. 저장소를 공개하면 비밀번호도 공개된다.
+5. **PasswordGate는 보안 장치가 아니다**: 해시로 두어 소스에서 바로 읽히지 않을 뿐이다. 키가 12개라 해시를 읽으면 프로그램으로 금방 알아낼 수 있고, `sessionStorage`에 `fmt-auth`를 직접 넣으면 통과한다. "마지막 입력이 맞으면 통과" 방식이라 계속 눌러 보는 데도 약하다(사용자가 알고 고른 방식). anon key도 번들에 있으므로 누구나 Supabase에 직접 읽기·쓰기·삭제가 가능하다. 2026-12-01 이전 커밋에는 비밀번호가 평문으로 남아 있어, 저장소를 공개하면 번호를 바꿔야 한다. 실제 보호에는 Supabase Auth + 본인 사용자 ID로 제한한 RLS가 필요하다.
 6. **수납장(마커) 삭제는 그 안의 물품도 지운다.** 확인 대화상자가 지워질 물품 수를 알리지만, 물품 사진 파일은 Storage에 남는다(3번과 같은 문제). 삭제는 되돌릴 수 없고 휴지통도 없다.
 7. **마커 저장은 일부만 성공할 수 있다**: 마커별 UPDATE라서 일부만 실패하면 성공한 것만 반영하고 실패한 초안은 남긴다(다시 저장 가능). 한 트랜잭션은 아니다.
-8. 자동 테스트는 순수 로직, `SheetGrid`, `Dialog`, `useMarkerEditor`(Supabase는 가짜로 바꿔 추가·위치 저장·삭제의 분기를 검증)까지다. `ItemPopup`, `RegisterForm`, `App` 흐름은 자동 테스트가 없다.
+8. 자동 테스트는 순수 로직, `SheetGrid`, `Dialog`, `PasswordGate`, `useMarkerEditor`(Supabase는 가짜로 바꿔 추가·위치 저장·삭제의 분기를 검증)까지다. `ItemPopup`, `RegisterForm`, `App` 흐름은 자동 테스트가 없다.
 
 ## Git
 
